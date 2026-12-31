@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>SW-Malaria Testing</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="excelApp.css" rel="stylesheet">
+<style>
+.tbl-table thead{
+display: none!important;
+}
+.tbl-table .tbl-hdr-cell {
+text-align: center !important;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  border-top: 1px solid var(--border-grid);
+  background: var(--bg-pane-sub);
+  font-family: var(--font-compact);
+  font-size: 11px;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.pager button {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border-grid);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.pager button:hover:not(:disabled) {
+  border-color: var(--excel-green);
+  color: var(--excel-green);
+  background: var(--excel-green-light);
+}
+
+.pager button:active:not(:disabled) {
+  background: var(--excel-green-light);
+  border-color: var(--excel-green-dark);
+}
+
+.pager button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pager-info {
+  margin: 0 6px;
+  padding: 0 4px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  /* collapse the newline + middle-dot spacing in the source */
+  line-height: 1.4;
+}
+
+/* Optional: keep the row from wrapping on narrow screens by
+   allowing the info block to shrink & truncate instead */
+@media (max-width: 480px) {
+  .pager {
+    padding: 5px 7px;
+    gap: 3px;
+  }
+  .pager button {
+    height: 22px;
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+  .pager-info {
+    font-size: 10px;
+    margin: 0 3px;
+    padding: 0 2px;
+  }
+}
+
+.pager button svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 480px) .pager button span { display: none; }
+</style>
+<style>
+.grid-loading-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--loading-backdrop);
+  /* backdrop-filter removed — it freezes child animations */
+  z-index: 28;
+  display: flex;                     /* always flex; hide via opacity/visibility */
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  pointer-events: auto;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, visibility 0s linear 0.12s;
+}
+
+.grid-loading-overlay.open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.12s ease, visibility 0s linear 0s;
+}
+
+.loading-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--excel-green-border);
+  border-top-color: var(--excel-green);
+  border-radius: 50%;
+  animation: grid-spin 0.75s linear infinite;
+  will-change: transform;            /* promotes to its own GPU layer */
+}
+ .loading-label {
+   font-family: var(--font-mono);
+   font-size: 11px;
+   font-weight: 600;
+   color: var(--text-primary);
+   background: var(--bg-pane);
+   border: 1px solid var(--border-grid);
+   padding: 4px 10px;
+   border-radius: 3px;
+   box-shadow: var(--shadow-menu);
+ }
+@keyframes grid-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+</style>
+<style>
+/* =====================================================================
+   Facility_Data sheet — column width overrides
+   Must be AFTER the original .excel-grid rules so specificity ties
+   resolve in our favour.
+   ===================================================================== */
+
+table.excel-grid.tbl-table {
+  width: fit-content !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+/* Col widths */
+.tbl-table col.c-idx       { width: 30px  !important; }
+.tbl-table col.t-zone      { width: 95px  !important; }
+.tbl-table col.t-woreda    { width: 100px  !important; }
+.tbl-table col.t-facility  { width: 140px !important; }
+.tbl-table col.t-type      { width: 80px  !important; }
+.tbl-table col.t-ownership { width: 70px  !important; }
+.tbl-table col.t-period    { width: 50px  !important; }
+.tbl-table col.t-tested    { width: 65px  !important; }
+.tbl-table col.t-positive  { width: 65px  !important; }
+
+/* th constraints — these are what actually lock the column width */
+.tbl-table thead th.col-locked-idx       { width: 30px  !important; min-width: 30px  !important; max-width: 30px  !important; }
+.tbl-table thead th.col-locked-zone      { width: 95px  !important; min-width: 95px  !important; max-width: 95px  !important; }
+.tbl-table thead th.col-locked-woreda    { width: 100px  !important; min-width: 100px  !important; max-width: 100px  !important; }
+.tbl-table thead th.col-locked-facility  { width: 140px !important; min-width: 140px !important; max-width: 140px !important; }
+.tbl-table thead th.col-locked-type      { width: 80px  !important; min-width: 80px  !important; max-width: 80px  !important; }
+.tbl-table thead th.col-locked-ownership { width: 70px  !important; min-width: 70px  !important; max-width: 70px  !important; }
+.tbl-table thead th.col-locked-period    { width: 50px  !important; min-width: 50px  !important; max-width: 50px  !important; }
+.tbl-table thead th.col-locked-tested    { width: 65px  !important; min-width: 65px  !important; max-width: 65px  !important; }
+.tbl-table thead th.col-locked-positive  { width: 65px  !important; min-width: 65px  !important; max-width: 65px  !important; }
+
+aside .source-box, aside .pane-search{
+display: none!important;
+}
+.pivot-pane{
+width:190px;
+}
+
+.filter-controls-box {
+  border: 1px solid var(--border-light);
+  border-radius: 2px;
+  background: var(--bg-area);
+  padding: 5px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); /* ← was 1fr 1fr 1fr */
+  gap: 4px;
+}
+
+.filter-controls-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 0;        /* ← let the label shrink below its select's min-content */
+}
+
+.filter-controls-box select {
+  width: 100%;         /* ← fill the cell */
+  min-width: 0;        /* ← allow shrinking below widest option */
+  max-width: 100%;
+  height: 22px;
+  border: 1px solid var(--border-grid);
+  border-radius: 2px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 10.5px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  text-overflow: ellipsis; /* ← clip long option text */
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.pivot-chip select {
+  flex: 1;
+  min-width: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 0;
+  margin: 0;
+  outline: none;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.pivot-chip select:focus {
+  outline: 1px solid var(--excel-green);
+  outline-offset: -1px;
+  border-radius: 2px;
+}
+
+.pivot-chip select {
+  /* …same properties… */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' fill='none' stroke='%23605E5C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 0 center;
+  background-size: 9px 9px;
+  padding-right: 12px;
+}
+
+/* Grid tracks can shrink below content */
+.pivot-areas-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Stop min-content propagation at each level */
+.pivot-area-box { min-width: 0; }
+.area-items      { min-width: 0; }
+.pivot-chip      { min-width: 0; }
+
+/* Select sized purely by flex, never by content */
+.pivot-chip select {
+  /* …your existing properties stay… */
+  flex: 1 1 0;
+  width: 0;
+  max-width: 100%;
+}
+</style>
+</head>
+<body class="">
+  <div id="app">
+  <div class="header">
+    <div class="logo">AG</div>
+    <div class="title">
+      <h1>SW-Malaria Testing</h1>
+      <p>Southwest Region Malaria Testing · pivotMode</p>
+    </div>
+  </div>
+
+<div class="main">
+<div class="excel-app">
+    <!-- TOP BAR 1 -->
+    <header class="top-bar-1">
+      <div class="tb1-left">
+        <div class="file-title-wrap">
+          <span id="contextTab" class="file-title">SW_Ethiopia_Malaria_Pivot.xlsx</span>
+        </div>
+      </div>
+      <div class="tb1-right">
+        <button class="icon-btn-light" id="btnExport" title="Download Excel" aria-label="Download Excel">
+  <i data-lucide="download"></i>
+</button>
+        <button class="icon-btn-light" id="btnResetTop" title="Reset Filters & Fields" aria-label="Reset">
+          <i data-lucide="rotate-ccw"></i>
+        </button>
+        <button class="icon-btn-light" id="btnTogglePivotTop" title="Toggle Pivot Fields" aria-label="Toggle Pivot Fields">
+          <i data-lucide="sliders-horizontal"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- WORKSPACE -->
+    <main class="workspace">
+      <div class="grid-viewport" id="gridViewport"></div>
+
+      <div class="grid-loading-overlay" id="gridLoadingOverlay" role="status" aria-live="polite" aria-label="Loading grid data">
+        <div class="loading-spinner"></div>
+        <div class="loading-label" id="gridLoadingLabel">Loading data...</div>
+      </div>
+
+      <button class="pivot-toggle-fab" id="btnPivotFab" aria-label="Open Pivot Controls">
+        <i data-lucide="panel-right-open"></i>
+        <span hidden>Pivot</span>
+      </button>
+
+      <div class="pivot-backdrop" id="pivotBackdrop"></div>
+
+      <aside class="pivot-pane" id="pivotPane" aria-label="PivotTable Fields">
+        <div class="pane-header">
+          <div class="pane-title">
+            <i data-lucide="table-properties" style="width:15px;height:15px;"></i>
+            <span>PivotTable Fields</span>
+          </div>
+          <button class="pane-close-btn" id="btnClosePivot" aria-label="Close Pivot Pane">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div class="pane-body">
+          <div class="source-box">
+            <div class="pane-section-label" style="margin-bottom:0;">Data Source Adapter</div>
+<select id="dataSourceSelect" aria-label="Data Source">
+<option value="SERVER" selected>Server</option>
+<option value="SAMPLE">SAMPLE (Built-in Seed Rows)</option>
+<option value="API">API Endpoint (JSON Array)</option>
+<option value="SQLITE">SQLite DB (sql.js / Remote Proxy)</option>
+</select>
+            <input type="text" id="dataSourceEndpoint" placeholder="https://api.example.com/malaria-rows" style="display:none;" />
+            <div class="source-status" id="sourceStatus">Loaded 18 rows from SAMPLE.</div>
+          </div>
+
+          <div class="pane-search">
+            <i data-lucide="search"></i>
+            <input type="text" id="fieldSearch" placeholder="Search fields..." />
+          </div>
+
+          <div>
+            <div class="pane-section-label">All Fields</div>
+            <div class="field-list" id="fieldList"></div>
+          </div>
+<!--
+          <div>
+            <div class="pane-section-label">Active Report Filters</div>
+            <div class="filter-controls-box">
+              <label>Period<select id="paneFilterPeriod"></select></label>
+              <label>Ownership<select id="paneFilterOwnership"></select></label>
+              <label>Type<select id="paneFilterType"></select></label>
+            </div>
+          </div>
+-->
+          <div class="pane-section-label" style="margin-bottom:-2px;">Pivot Areas</div>
+
+          <div class="pivot-areas-grid">
+            <!--
+            <div class="pivot-area-box">
+              <div class="area-header"><i data-lucide="filter"></i><span>Filters</span></div>
+              <div class="area-items" id="area-filters"></div>
+            </div>
+            -->
+            <div class="pivot-area-box">
+              <div class="area-header"><i data-lucide="folder-tree"></i><span>Groups</span></div>
+              <div class="area-items" id="area-groups"></div>
+            </div>
+            <div class="pivot-area-box">
+              <div class="area-header"><i data-lucide="columns-3"></i><span>Columns</span></div>
+              <div class="area-items" id="area-columns"></div>
+            </div>
+            <div class="pivot-area-box">
+              <div class="area-header"><i data-lucide="rows-3"></i><span>Rows</span></div>
+              <div class="area-items" id="area-rows"></div>
+            </div>
+            <div class="pivot-area-box">
+              <div class="area-header"><i data-lucide="sigma"></i><span>Values</span></div>
+              <div class="area-items" id="area-values"></div>
+            </div>
+<div class="pivot-area-box full-width">
+  <div class="area-header"><i data-lucide="filter"></i><span>Filters</span></div>
+  <div class="area-items" id="area-filters"></div>
+</div>
+            
+          </div>
+        </div>
+
+        <div class="pane-footer">
+          <button class="btn-reset-filters" id="btnResetFilters">Reset All</button>
+          <button class="btn-update-pivot" id="btnUpdatePivot">Done</button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- EXCEL-STYLE ROW HEADER POPUP MENU -->
+    <div class="pivot-menu" id="pivotHeaderMenu" role="menu" aria-label="Row Labels Options">
+      <button class="pivot-menu-item" data-pivot-action="sort-asc" role="menuitem">
+        <span class="pivot-menu-item-left"><i data-lucide="arrow-down-a-z"></i><span>Sort A–Z</span></span>
+        <span class="menu-check" data-check="asc"></span>
+      </button>
+      <button class="pivot-menu-item" data-pivot-action="sort-desc" role="menuitem">
+        <span class="pivot-menu-item-left"><i data-lucide="arrow-up-z-a"></i><span>Sort Z–A</span></span>
+        <span class="menu-check" data-check="desc"></span>
+      </button>
+      <div class="pivot-menu-sep"></div>
+      <button class="pivot-menu-item" data-pivot-action="expand-all" role="menuitem">
+        <span class="pivot-menu-item-left"><i data-lucide="chevrons-down"></i><span>Expand All</span></span>
+      </button>
+      <button class="pivot-menu-item" data-pivot-action="collapse-all" role="menuitem">
+        <span class="pivot-menu-item-left"><i data-lucide="chevrons-up"></i><span>Collapse All</span></span>
+      </button>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="footer-sheet-bar">
+      <div class="sheet-nav-controls">
+        <button class="sheet-nav-btn" aria-label="Previous sheet"><i data-lucide="chevron-left"></i></button>
+        <button class="sheet-nav-btn" aria-label="Next sheet"><i data-lucide="chevron-right"></i></button>
+      </div>
+      <div class="sheet-tabs-scroll" id="sheetTabs">
+        <button class="sheet-tab active" data-sheet="Malaria_Pivot">Pivot</button>
+        <button class="sheet-tab" data-sheet="Facility_Data">Table</button>
+        <button class="sheet-tab" data-sheet="Zones_Ref">Zones_Ref</button>
+        <button class="sheet-tab" data-sheet="Debug">Debug</button>
+      </div>
+      <button class="sheet-add-btn" aria-label="Add Sheet" hidden><i data-lucide="plus"></i></button>
+      <div class="status-summary" id="statusSummary">
+        <span>Tested: <strong>0</strong></span>
+        <span>Positive: <strong>0</strong></span>
+      </div>
+    </footer>
+  </div>
+
+  <div id="loader" class="loader">
+    <div class="loader-inner">
+      <div class="spinner"></div>
+      <div class="loader-text">Loading data…</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+<span class="source-pill" id="sourcePill">SAMPLE</span>
+</div>
+
+</div>
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
